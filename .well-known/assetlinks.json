@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "nl.motorlogboek",
+    "sha256_cert_fingerprints": ["4C:82:48:11:CD:62:D6:56:07:98:3D:58:B4:06:42:53:E2:09:50:B3:EA:B7:B9:F4:1A:63:0B:5F:45:B2:83:C2"]
+  }
+}]
