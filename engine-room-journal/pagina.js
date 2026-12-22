@@ -5,7 +5,7 @@ const maak = (soort, kenmerken = {}, ...kinderen) => {
   e.append(...kinderen);
   return e;
 };
-const BLAUW = '#1F4E79', ORANJE = '#C97800';
+const BLAUW = '#1F4E79';
 let DATA, NU, EERSTE; // de metingen, vandaag en de eerste ronde
 let lijst, mee, groep, groepen, rest, van, tot, wijs = null, gepland = false, periode;
 let kaarten = [];
@@ -15,6 +15,11 @@ const toon = (dag, o) => datum(dag).toLocaleDateString('en-GB', { timeZone: 'UTC
 const pc = tekst => maak('span', { className: 'pc', textContent: tekst });
 const kortMaand = dag => toon(dag, { month: 'short' }) + ' ' + String(datum(dag).getUTCFullYear()).slice(2);
 const lang = dag => toon(dag, { day: 'numeric', month: 'short', year: 'numeric' });
+/** "1–31 Oct 2025" of "29 Sep – 5 Oct 2025": zo kort dat het op de telefoon naast de naam past. */
+const reeks = (a, b) => {
+  const m = { month: 'short', year: 'numeric' }, een = toon(a, m) === toon(b, m);
+  return toon(a, een ? { day: 'numeric' } : { day: 'numeric', month: 'short' }) + (een ? '–' : ' – ') + lang(b);
+};
 const leidGetal = (v, k) => v.toFixed(k.hi - k.lo >= 30 ? 0 : 1);
 
 /** Tekent hooguit één keer per schermbeeld opnieuw, hoe snel er ook wordt geschoven. */
@@ -107,8 +112,22 @@ function bouwGrafieken() {
   $('grafieken').replaceChildren(...(uit.length ? uit : [maak('p', { id: 'leeg', textContent: 'No readings found' })]));
 }
 
+/**
+ * Lijnkleur uit de kleur van de regel in Excel: dezelfde tint, zo nodig donkerder tot hij op wit goed te zien is.
+ * Zonder kleur in Excel (wit) of bij een oudere server blijft de lijn blauw.
+ */
+function lijnKleur(hex) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex) || /^#f{6}$/i.test(hex)) return BLAUW;
+  const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), hoog = Math.max(...c), laag = Math.min(...c);
+  const helder = r => r.map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((t, v, i) => t + v * [.2126, .7152, .0722][i], 0);
+  const licht = (hoog + laag) / 2, fel = hoog === laag ? 0 : 1 / (1 - Math.abs(2 * licht - 1));
+  let rgb = c;
+  for (let l = licht; helder(rgb) > .3 && l > 0; l -= .01) rgb = c.map(v => l + (v - licht) * fel * (1 - Math.abs(2 * l - 1)));
+  return '#' + rgb.map(v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('');
+}
+
 function kaart(p) {
-  const k = { p, canvas: maak('canvas'), verschil: maak('small'), getal: maak('output') };
+  const k = { p, kleur: lijnKleur(p.color), canvas: maak('canvas'), verschil: maak('small'), getal: maak('output') };
   k.kop = maak('header', { title: 'Larger / smaller' }, maak('h3', { textContent: p.name }), k.verschil, k.getal);
   k.vak = maak('article', { className: p.let ? 'let' : '' }, k.kop, k.canvas);
   k.vak.kaart = k;
@@ -120,20 +139,45 @@ function kaart(p) {
   return k.vak;
 }
 
-/** Aanwijzen = lijn en waarde in alle grafieken; slepen met de muis = inzoomen op de tijdlijn; klikken = groter. */
+/**
+ * Muis: aanwijzen = lijn en waarde in alle grafieken; slepen = inzoomen op de tijdlijn; klikken = groter.
+ * Vinger: tikken of zijwaarts vegen = lijn en waarde, nog eens tikken = weg. Scrollen kiest niets.
+ */
 function wijzer(k, groter) {
   const c = k.canvas, dagBij = e => { const r = c.getBoundingClientRect(); return van + (e.clientX - r.left - k.l) / (k.r - k.l) * (tot + 1 - van); };
-  let start = null;
-  c.onpointerdown = e => { start = { x: e.clientX, dag: dagBij(e) }; if (e.pointerType === 'mouse') c.setPointerCapture(e.pointerId); wijs = { dag: dagBij(e), k }; plan(); };
+  let start = null, vinger = false, veegt = false;
+  c.onpointerdown = e => {
+    start = { x: e.clientX, y: e.clientY, dag: dagBij(e) };
+    vinger = e.pointerType !== 'mouse';
+    veegt = false;
+    if (vinger) return;
+    c.setPointerCapture(e.pointerId);
+    wijs = { dag: start.dag, k };
+    plan();
+  };
   c.onpointermove = e => {
+    if (e.pointerType !== 'mouse') {
+      if (!start) return;
+      const dx = Math.abs(e.clientX - start.x), dy = Math.abs(e.clientY - start.y);
+      if (!veegt && (dx < 12 || dx < 2 * dy)) return;
+      veegt = true;
+    } else if (!e.movementX && !e.movementY) return; // de pagina schuift onder een stilstaande muis door
     wijs = { dag: dagBij(e), k };
-    if (start && e.pointerType === 'mouse' && Math.abs(e.clientX - start.x) > 6) wijs.van = start.dag;
+    if (start && !vinger && Math.abs(e.clientX - start.x) > 6) wijs.van = start.dag;
     plan();
   };
   c.onpointerup = e => {
+    if (vinger) { start = null; return; }
     if (wijs && wijs.van != null) { const [a, b] = [wijs.van, wijs.dag].sort((x, y) => x - y); wijs = null; if (b - a >= 2) zetPeriode(a, Math.max(b, a + 7)); }
-    else if (start && e.pointerType === 'mouse') groter();
+    else if (start) groter();
     start = null;
+    plan();
+  };
+  // Een tik geeft 'click'; scrollen, ook het stoppen ervan met de vinger, niet
+  c.onclick = e => {
+    if (!vinger || veegt) return;
+    const dag = dagBij(e), zelfde = wijs && wijs.k === k && Math.abs(dag - wijs.dag) / (tot + 1 - van) * (k.r - k.l) < 16;
+    wijs = zelfde ? null : { dag, k };
     plan();
   };
   c.onpointercancel = () => { start = null; };
@@ -195,7 +239,7 @@ function teken(k) {
   tijdas(g, x, boven, onder, H, r - l, lijn);
 
   // Lijn (en band) per stuk zonder groot gat
-  const kleur = k.p.let ? ORANJE : BLAUW, ruimte = (r - l) / (tot + 1 - van) * breedteVan(groep), dicht = ruimte < 16;
+  const kleur = k.kleur, ruimte = (r - l) / (tot + 1 - van) * breedteVan(groep), dicht = ruimte < 16;
   const gat = Math.max(1.6 * breedteVan(groep), 22), buiten = p => p.y < s.lo || p.y > s.hi, binnen = pt.filter(p => !buiten(p));
   const stukken = [];
   binnen.forEach((p, i) => { if (!i || p.x - binnen[i - 1].x > gat) stukken.push([]); stukken[stukken.length - 1].push(p); });
@@ -265,7 +309,7 @@ function aanwijzer(k, g, x, y, boven, onder, W, buiten, s, kleur) {
   const px = x(p.x), py = Math.max(boven, Math.min(onder, y(p.y)));
   g.strokeStyle = '#0006'; g.lineWidth = 1; g.beginPath(); g.moveTo(px, boven); g.lineTo(px, onder); g.stroke();
   g.fillStyle = grijs ? '#7d848c' : kleur; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(px, py, 5, 0, 7); g.fill(); g.stroke();
-  const wanneer = grijs || p.tot - p.van === 1 ? toon(p.van, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : lang(p.van) + ' – ' + lang(p.tot - 1);
+  const wanneer = grijs || p.tot - p.van === 1 ? toon(p.van, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : reeks(p.van, p.tot - 1);
   k.getal.textContent = met(p.y) + (wijs.k === k ? ' · ' + wanneer + (grijs ? ' · outside range' : groep.naam === 'round' ? '' : ' · ' + p.n + (p.n === 1 ? ' round' : ' rounds')) : '');
 }
 
@@ -316,3 +360,4 @@ $('snel').onclick = e => { const b = e.target.closest('button'); if (b) zetPerio
 $('meer').onclick = () => { const open = $('balk').classList.toggle('open'); $('meer').setAttribute('aria-expanded', open); $('meer').lastElementChild.textContent = open ? 'Close' : 'Sliders'; };
 $('opties').onclick = () => { const alles = $('regel').classList.toggle('alles'); $('opties').setAttribute('aria-expanded', alles); $('opties').textContent = alles ? 'Less' : 'More'; };
 new ResizeObserver(() => { if (lijst) plan(true); }).observe($('grafieken'));
+addEventListener('scroll', () => { if (wijs && matchMedia('(hover: hover)').matches) { wijs = null; plan(); } }, { passive: true });
