@@ -3,6 +3,7 @@
 const STANDAARD = 'Zeeburg';
 const CENTRAAL = 'https://script.google.com/macros/s/AKfycbxZVnOkwt6FPXhVOmQIDxtZ1o6ocQYuqpngQEzU0QzSq05hiM1pcJBOLfTXwIopGz1qMg/exec';
 const schip = decodeURIComponent(location.hash.slice(1)) || STANDAARD;
+if (schip.toLowerCase() !== STANDAARD.toLowerCase()) document.title = document.querySelector('h1').textContent = schip + ' Engine Room Journal';
 const wacht = s => new Promise(klaar => setTimeout(klaar, s * 1000));
 
 const bewaard = {

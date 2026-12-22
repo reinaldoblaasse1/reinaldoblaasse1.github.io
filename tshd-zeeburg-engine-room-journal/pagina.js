@@ -288,7 +288,7 @@ function toonData(data) {
   EERSTE = Math.min(NU - 30, ...data.lists.filter(l => l.dates.length).map(l => naarDag(l.dates[0])));
   if (heelBereik) van = EERSTE;
   if (totNu) tot = NU;
-  $('schip').textContent = data.ship + ' · view only · updated ' + vandaag.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  $('schip').textContent = 'Trends · view only · updated ' + vandaag.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   $('lijsten').replaceChildren(...data.lists.map(l => {
     const kleur = maak('i');
     kleur.style.background = l.color;
