@@ -1,7 +1,9 @@
 // Haalt de metingen op. Elk schip heeft een eigen link, die eindigt op #scheepsnaam (staat bij de koppellink in de Sheet van het schip).
+// De knop Web in de app opent #id=<nummer van de web-app van het schip>: dan is opzoeken op naam niet nodig.
 // Volgorde: wat deze browser de vorige keer kreeg (direct), het klaargezette bestand van de server, en zo nodig een nieuwe versie.
 const CENTRAAL = 'https://script.google.com/macros/s/AKfycbxZVnOkwt6FPXhVOmQIDxtZ1o6ocQYuqpngQEzU0QzSq05hiM1pcJBOLfTXwIopGz1qMg/exec';
-const schip = location.hash.slice(1).toLowerCase();
+const id = (/^#id=([\w-]+)$/.exec(location.hash) || [])[1];
+const schip = id || location.hash.slice(1).toLowerCase();
 const wacht = s => new Promise(klaar => setTimeout(klaar, s * 1000));
 
 const bewaard = {
@@ -22,6 +24,7 @@ async function vraag(url, velden) {
 }
 
 async function adres() {
+  if (id) return 'https://script.google.com/macros/s/' + id + '/exec';
   const { url } = await vraag(CENTRAAL, { action: 'ship', name: schip });
   if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) throw new Error('Unknown server address');
   bewaard.zet('adres', url);
