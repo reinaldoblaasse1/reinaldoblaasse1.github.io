@@ -81,7 +81,7 @@ dialog button{border:0;background:var(--blauw);color:#fff;border-radius:20px;hei
  #opties{border:0;background:none;color:var(--blauw);height:32px;margin-left:auto;padding:0 2px}
  #regel:not(.alles) .extra,#teller{display:none}
  #zoek{width:auto;flex:1;font-size:16px}
- main{padding:0 0 60px}article output{margin-left:0}canvas{height:128px}article.groot canvas{height:300px}
+ main{padding:0 0 60px}article header{flex-wrap:nowrap}article h3{flex:none}article small,article output{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}article small:has(+ output:not(:empty)){display:none}canvas{height:128px}article.groot canvas{height:300px}
 }
 </style>
 </head>
