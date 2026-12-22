@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engine Room Trends</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<style>
+:root{color-scheme:light;--blauw:#1F4E79;--ink:#111;--grijs:#5f6368;--rand:#dcdfe4;--let:#B56A00}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:15px/1.4 Roboto,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid #2b7bbf;outline-offset:2px}
+header{background:var(--blauw);color:#fff;padding:8px 14px 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 14px}
+h1{font:700 22px/1.2 "Cormorant Garamond",Georgia,serif;margin:0}
+header small{font-size:13px;opacity:.85}
+nav{flex:1 0 100%;display:flex;gap:4px;overflow-x:auto;margin-top:8px;scrollbar-width:none}
+nav button{flex:none;min-height:40px;border:0;background:none;color:#fff;padding:0 14px;border-radius:8px 8px 0 0;cursor:pointer;display:flex;align-items:center;gap:7px}
+nav i{width:10px;height:10px;border-radius:3px;border:1px solid #fff9}
+nav [aria-selected=true]{background:#fff;color:var(--ink);font-weight:500}
+#balk{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--rand);padding:6px 14px 8px;box-shadow:0 2px 6px #0001}
+#sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:2px 28px}
+.kop{display:flex;justify-content:space-between;align-items:center;min-height:30px;gap:8px}
+.kop label{display:flex;align-items:center;gap:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kop input{width:17px;height:17px;accent-color:var(--blauw);flex:none;margin:0}
+.kop b{font-weight:500;white-space:nowrap}
+.kop b button{width:22px;height:22px;border:0;border-radius:50%;background:#D70015;color:#fff;font-size:12px;cursor:pointer;margin-left:5px;padding:0}
+.onder{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--grijs);height:20px}
+.onder select{border:0;background:none;color:var(--blauw);font-size:13px;cursor:pointer}
+.spoor{position:relative;height:28px;--a:0;--b:1}
+.spoor::before{content:"";position:absolute;left:11px;right:11px;top:12px;height:4px;border-radius:2px;background:var(--rand)}
+.spoor i{position:absolute;top:9px;height:10px;border-radius:5px;background:#1F4E7950;left:calc(11px + (100% - 22px)*var(--a));width:calc((100% - 22px)*(var(--b) - var(--a)))}
+.spoor input{position:absolute;inset:0;width:100%;height:28px;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer}
+.spoor.twee input{pointer-events:none}
+.spoor input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:22px;height:22px;border-radius:50%;background:var(--blauw);border:0;cursor:grab}
+.spoor input::-moz-range-thumb{pointer-events:auto;width:22px;height:22px;border-radius:50%;background:var(--blauw);border:0;cursor:grab}
+.uit .spoor i{display:none}.uit input[type=range]{filter:grayscale(1) opacity(.45)}.uit select{visibility:hidden}
+#regel{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;margin-top:4px;font-size:13px;color:var(--grijs)}
+#regel select,#zoek{border:1px solid var(--rand);border-radius:7px;background:#fff;color:var(--ink);height:32px;padding:0 8px}
+#zoek{width:170px}
+#regel label{display:flex;align-items:center;gap:7px}#rest{width:17px;height:17px;accent-color:#9aa0a6;margin:0}
+#snel{display:flex}
+#snel button{border:1px solid var(--rand);background:#fff;height:32px;padding:0 11px;margin-left:-1px;cursor:pointer;color:var(--blauw)}
+#snel button:first-child{border-radius:7px 0 0 7px}#snel button:last-child{border-radius:0 7px 7px 0}
+#teller{margin-left:auto}
+#meer,.tel{display:none}
+main{padding:0 6px 60px}
+h2{font-size:17px;font-weight:500;margin:14px 8px 2px}
+article{border-top:1px solid #eceef1;padding:5px 0 0}
+article h3{margin:0;font-size:15px;font-weight:500;line-height:1.35}
+article header{all:unset;display:flex;flex-wrap:wrap;gap:0 12px;align-items:baseline;padding:0 8px;cursor:pointer}
+article small{font-size:13px;color:var(--grijs)}
+article output{margin-left:auto;font-size:14px;font-weight:500;white-space:nowrap}
+article.let h3::before{content:"▲ ";color:var(--let);font-size:12px}
+canvas{display:block;width:100%;height:118px;touch-action:pan-y;cursor:crosshair}
+article.groot canvas{height:360px}
+#leeg{padding:30px;text-align:center;color:var(--grijs)}
+#melding{background:#FFF3E0;color:#6b3f00;font-size:14px;padding:6px 14px}
+[hidden]{display:none!important}
+dialog{border:0;border-radius:14px;padding:20px;max-width:420px;width:calc(100% - 32px);box-shadow:0 10px 40px #0005}
+dialog h2{margin:0 0 8px}dialog ul{padding-left:18px;max-height:40vh;overflow:auto}
+dialog button{border:0;background:var(--blauw);color:#fff;border-radius:20px;height:40px;padding:0 24px;cursor:pointer}
+@media(max-width:700px){
+ #balk{padding:0 10px}#balk.open{padding-bottom:6px}
+ #meer{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;background:none;padding:0;min-height:40px;text-align:left}
+ #kort{font-weight:400;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #meer span{color:var(--blauw);flex:none;padding-left:10px}
+ #balk:not(.open) #sliders,#balk:not(.open) #regel{display:none}
+ .tel{display:revert}.pc,.onder span{display:none}
+ #sliders{display:block}
+ #sliders>div{display:grid;grid-template-columns:112px minmax(0,1fr) auto 58px;align-items:center;gap:0 6px;height:34px;font-size:13px}
+ #sliders>div.periode{grid-template-columns:112px minmax(0,1fr) auto}
+ .kop,.onder{display:contents}.kop label{order:1;height:34px}.spoor{order:2;height:34px}.kop b{order:3;min-width:30px;text-align:right}.onder select{order:4;width:58px;height:34px;padding:0}
+ .spoor::before{top:15px}.spoor i{top:12px}.spoor input{height:34px}
+ #regel{gap:6px 10px;margin-top:2px;flex-wrap:wrap}#snel button{padding:0 9px}
+ #sliders label{white-space:normal;line-height:1.1;font-size:12.5px}
+ .spoor input::-webkit-slider-thumb{width:18px;height:18px}.spoor input::-moz-range-thumb{width:18px;height:18px}
+ .spoor::before{left:9px;right:9px}.spoor i{left:calc(9px + (100% - 18px)*var(--a));width:calc((100% - 18px)*(var(--b) - var(--a)))}
+ #regel .extra{order:1}
+ #opties{border:0;background:none;color:var(--blauw);height:32px;margin-left:auto;padding:0 2px}
+ #regel:not(.alles) .extra,#teller{display:none}
+ #zoek{width:auto;flex:1;font-size:16px}
+ main{padding:0 0 60px}article output{margin-left:0}canvas{height:128px}article.groot canvas{height:300px}
+}
+</style>
+</head>
+<body>
+<header><h1>Engine Room Trends</h1><small id="schip"></small><nav id="lijsten" role="tablist"></nav></header>
+<div id="melding" role="status">Loading…</div>
+<div id="balk" hidden>
+ <button id="meer" aria-expanded="false"><b id="kort"></b><span>Sliders</span></button>
+ <div id="sliders"></div>
+ <div id="regel">
+  <div id="snel"><button data-d="0">All</button><button data-d="365"><span class="pc">1 year</span><span class="tel">1 yr</span></button><button data-d="91"><span class="pc">3 months</span><span class="tel">3 mo</span></button><button data-d="30"><span class="pc">1 month</span><span class="tel">1 mo</span></button></div>
+  <label class="extra">One dot per <select id="punt"><option value="">auto</option></select></label>
+  <label title="Light grey dots: rounds outside the slider range"><input id="rest" type="checkbox"> <span><span class="pc">Rounds outside</span><span class="tel">Outside</span> range</span></label>
+  <button id="opties" class="tel" aria-expanded="false">More</button>
+  <input id="zoek" class="extra" type="search" placeholder="Find a reading" aria-label="Find a reading">
+  <span id="teller"></span>
+ </div>
+</div>
+<main id="grafieken"></main>
+<dialog id="weg"><h2></h2><p>Far from normal and rare. Not used for the slider range.</p><ul></ul><form method="dialog"><button>OK</button></form></dialog>
+<script src="rekenen.js"></script>
+<script src="pagina.js"></script>
+<script src="laden.js"></script>
+</body>
+</html>
