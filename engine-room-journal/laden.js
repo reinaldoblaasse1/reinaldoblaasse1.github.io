@@ -1,14 +1,12 @@
-// Haalt de metingen op. Het adres mag eindigen op #scheepsnaam; zonder naam het schip hieronder.
+// Haalt de metingen op. Elk schip heeft een eigen link, die eindigt op #scheepsnaam (staat bij de koppellink in de Sheet van het schip).
 // Volgorde: wat deze browser de vorige keer kreeg (direct), het klaargezette bestand van de server, en zo nodig een nieuwe versie.
-const STANDAARD = 'Zeeburg';
 const CENTRAAL = 'https://script.google.com/macros/s/AKfycbxZVnOkwt6FPXhVOmQIDxtZ1o6ocQYuqpngQEzU0QzSq05hiM1pcJBOLfTXwIopGz1qMg/exec';
-const schip = decodeURIComponent(location.hash.slice(1)) || STANDAARD;
-if (schip.toLowerCase() !== STANDAARD.toLowerCase()) document.title = document.querySelector('h1').textContent = schip + ' Engine Room Journal';
+const schip = location.hash.slice(1).toLowerCase();
 const wacht = s => new Promise(klaar => setTimeout(klaar, s * 1000));
 
 const bewaard = {
-  lees(wat) { try { return JSON.parse(localStorage.getItem('trends:' + schip.toLowerCase() + ':' + wat)); } catch (e) { return null; } },
-  zet(wat, v) { try { localStorage.setItem('trends:' + schip.toLowerCase() + ':' + wat, JSON.stringify(v)); } catch (e) { /* vol of uitgeschakeld */ } }
+  lees(wat) { try { return JSON.parse(localStorage.getItem('trends:' + schip + ':' + wat)); } catch (e) { return null; } },
+  zet(wat, v) { try { localStorage.setItem('trends:' + schip + ':' + wat, JSON.stringify(v)); } catch (e) { /* vol of uitgeschakeld */ } }
 };
 
 function meld(tekst) {
@@ -37,6 +35,7 @@ function ontvang(data) {
 }
 
 async function laad() {
+  if (!schip) return meld('This link is not complete. Use the link of your ship.');
   const vorige = bewaard.lees('data');
   if (vorige) toonData(vorige);
   meld(vorige ? '' : 'Loading readings…');

@@ -288,6 +288,7 @@ function toonData(data) {
   EERSTE = Math.min(NU - 30, ...data.lists.filter(l => l.dates.length).map(l => naarDag(l.dates[0])));
   if (heelBereik) van = EERSTE;
   if (totNu) tot = NU;
+  document.title = document.querySelector('h1').textContent = (data.ship + ' Engine Room Journal').trim();
   $('schip').textContent = 'Trends · view only · updated ' + vandaag.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   $('lijsten').replaceChildren(...data.lists.map(l => {
     const kleur = maak('i');
