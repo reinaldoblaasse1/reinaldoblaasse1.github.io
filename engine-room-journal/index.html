@@ -102,8 +102,10 @@ dialog button{border:0;background:var(--blauw);color:#fff;border-radius:20px;hei
 </div>
 <main id="grafieken"></main>
 <dialog id="weg"><h2></h2><p>Far from normal and rare. Not used for the slider range.</p><ul></ul><form method="dialog"><button>OK</button></form></dialog>
-<script src="rekenen.js"></script>
-<script src="pagina.js"></script>
-<script src="laden.js"></script>
+<script>
+// Ophogen bij elke wijziging aan de pagina of de scripts: dan zien bezoekers de nieuwe versie direct (zie nieuwePagina in laden.js).
+const VERSIE = 4;
+for (const naam of ['rekenen.js', 'pagina.js', 'laden.js']) document.body.append(Object.assign(document.createElement('script'), { src: naam + '?v=' + VERSIE, async: false }));
+</script>
 </body>
 </html>

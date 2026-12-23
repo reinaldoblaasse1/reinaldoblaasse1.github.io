@@ -63,5 +63,15 @@ async function laad() {
   meld(DATA ? '' : 'The readings are not ready yet. Try again later.');
 }
 
+/** De browser bewaart de pagina ongeveer 10 minuten. Staat er op GitHub al een nieuwere, dan wordt die meteen geladen. */
+async function nieuwePagina() {
+  const r = await fetch(location.pathname, { cache: 'no-store' });
+  const nieuw = r.ok && /const VERSIE = (\d+);/.exec(await r.text());
+  if (!nieuw || +nieuw[1] <= VERSIE || sessionStorage.getItem('versie') === nieuw[1]) return;
+  sessionStorage.setItem('versie', nieuw[1]); // hooguit één keer per versie opnieuw laden
+  location.reload();
+}
+
+nieuwePagina().catch(() => { /* geen internet: de bewaarde pagina blijft staan */ });
 addEventListener('hashchange', () => location.reload());
 laad().catch(e => meld(DATA ? 'Not updated: no connection with the server. You see the readings of the last visit.' : 'Could not load the readings: ' + e.message + '. Check the internet connection and reload the page.'));
