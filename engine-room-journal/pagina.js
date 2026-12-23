@@ -133,7 +133,7 @@ function kaart(p) {
   k.kop = maak('header', { title: 'Larger / smaller' }, maak('h3', { textContent: p.name }), k.verschil, k.getal);
   k.vak = maak('article', { className: p.let ? 'let' : '' }, k.kop, k.canvas);
   k.vak.kaart = k;
-  const groter = () => { k.groot = k.vak.classList.toggle('groot'); plan(); };
+  const groter = () => { k.groot = k.vak.classList.toggle('groot'); k.punten = null; plan(); }; // andere schaal: opnieuw rekenen
   k.kop.onclick = groter;
   wijzer(k, groter);
   ziet.observe(k.vak);
@@ -252,6 +252,7 @@ function teken(k) {
     k.punten = punten(k.p, groepen);
     k.rest = $('rest').checked ? punten(k.p, rest) : [];
     k.verschil.textContent = verschil(k);
+    k.delen = null;
   }
   const c = k.canvas, d = devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight, g = c.getContext('2d');
   if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); }
@@ -268,7 +269,7 @@ function teken(k) {
   for (let v = s.lo; v <= s.hi + s.stap / 1e6; v += s.stap) { lijn(l, y(v), r, y(v), '#0000001a'); g.fillText(v.toFixed(dec), l - 6, y(v) + 4); }
   tijdas(g, x, boven, onder, H, perDag * (r - l), lijn);
 
-  // Lijn (en band) per stuk zonder groot gat
+  // Lijn per stuk zonder groot gat
   const kleur = k.kleur, ruimte = perDag * (r - l) * breedteVan(groep), dicht = ruimte < 16;
   const buiten = p => p.y < s.lo || p.y > s.hi, binnen = pt.filter(p => !buiten(p));
   const lijnen = [];
@@ -278,20 +279,12 @@ function teken(k) {
   g.lineJoin = 'round';
   g.fillStyle = '#c3c8ce';
   for (const p of k.rest) if (!buiten(p)) { g.beginPath(); g.arc(x(p.x), y(p.y), 1.7, 0, 7); g.fill(); }
-  for (const st of lijnen) {
-    if (k.groot && k.p.spreiding && st.length > 1) {
-      g.beginPath();
-      st.forEach(p => g.lineTo(x(p.x), y(p.y + 2 * k.p.spreiding)));
-      [...st].reverse().forEach(p => g.lineTo(x(p.x), y(p.y - 2 * k.p.spreiding)));
-      g.fillStyle = kleur + '1c'; g.fill();
-    }
-    g.beginPath();
-    st.forEach(p => g.lineTo(x(p.x), y(p.y)));
-    g.strokeStyle = kleur + (dicht ? 'aa' : ''); g.lineWidth = dicht ? 1.5 : 2; g.stroke();
-  }
-  // Punten: open bij 1–2 rondes, behalve als de punten dicht op elkaar staan of elk punt één ronde is
+  tekenVloeiend(k, g, x, y, lijnen);
+  // Punten buiten de vloeiende lijn: een losse storing, een punt zonder buren of (driehoekje) buiten de schaal.
+  // Open bij 1–2 rondes, behalve als de punten dicht op elkaar staan of elk punt één ronde is
   const straal = dicht ? Math.max(1.6, Math.min(2.6, ruimte / 3)) : 3.5;
   for (const p of pt) {
+    if (p.glad != null && !buiten(p)) continue;
     if (buiten(p)) {
       const op = p.y > s.hi, py = op ? boven : onder, ri = op ? 1 : -1;
       g.fillStyle = '#D70015'; g.beginPath(); g.moveTo(x(p.x), py); g.lineTo(x(p.x) - 5, py + 8 * ri); g.lineTo(x(p.x) + 5, py + 8 * ri); g.fill();
@@ -304,6 +297,76 @@ function teken(k) {
   }
   g.restore();
   aanwijzer(k, g, x, y, boven, onder, W, buiten, s, kleur);
+}
+
+/**
+ * Vloeiende lijn: op elke plek het gewogen gemiddelde van de punten in de buurt (rechte lijn door die punten, dichtbij telt het zwaarst).
+ * Elk punt is al een mediaan van rondes; een punt dat ver van de rest ligt (storing, typfout) telt niet mee en blijft als stip staan.
+ */
+function vloeiend(st, breedte, spreiding) {
+  const op = (x, mee) => {
+    let w0 = 0, w1 = 0, w2 = 0, y0 = 0, y1 = 0;
+    st.forEach((p, i) => { if (!mee[i]) return; const d = p.x - x, w = Math.exp(-d * d / (2 * breedte * breedte)); w0 += w; w1 += w * d; w2 += w * d * d; y0 += w * p.y; y1 += w * d * p.y; });
+    w2 += w0 * breedte * breedte / 2; // tempert de helling, zodat de lijn aan de randen niet omkrult
+    return (w2 * y0 - w1 * y1) / (w0 * w2 - w1 * w1);
+  };
+  // Los punt: ver van de lijn, en de buren liggen niet aan dezelfde kant (anders is het een echte verandering).
+  // Steeds alleen het verste punt eruit en opnieuw rekenen, want een storing trekt de lijn ook bij zijn buren scheef.
+  const los = st.map(() => false), mee = st.map(() => true);
+  let rest;
+  for (;;) {
+    rest = st.map(p => p.y - op(p.x, mee));
+    const grens = Math.max(3.5 * 1.4826 * mediaan(rest.map(Math.abs)), 2 * spreiding), ver = rest.map((r, i) => los[i] ? 0 : Math.abs(r));
+    const i = ver.indexOf(Math.max(...ver)), r = rest[i];
+    if (st.length < 8 || !(ver[i] > grens) || los.filter(Boolean).length >= st.length / 8) break;
+    if (![rest[i - 1], rest[i + 1]].every(b => b == null || b * r <= 0 || Math.abs(b) < Math.abs(r) / 2)) break;
+    los[i] = true; mee[i] = false;
+  }
+  const a = st[0].x, b = st[st.length - 1].x, n = Math.max(1, Math.ceil((b - a) / breedte * 5)), lijn = [];
+  for (let i = 0; i <= n; i++) { const x = a + (b - a) * i / n; lijn.push({ x, y: op(x, mee) }); }
+  return { lijn, los };
+}
+
+/** Blijvende sprong: de 5 punten ervoor en erna liggen ver uit elkaar. Daar begint een nieuw stuk, zodat de sprong scherp blijft. */
+function metSprongen(st, breedte, spreiding) {
+  const ruis = mediaan(st.slice(1).map((p, i) => Math.abs(p.y - st[i].y))) || 0, y = st.map(p => p.y);
+  let beste = 0, waar = 0;
+  for (let i = 5; i <= st.length - 5; i++) {
+    const voor = y.slice(i - 5, i), na = y.slice(i, i + 5), verschil = Math.abs(mediaan(na) - mediaan(voor));
+    const apart = Math.min(...na) > Math.max(...voor) || Math.max(...na) < Math.min(...voor);
+    const stap = Math.abs(y[i] - y[i - 1]);
+    if (apart && verschil > Math.max(3 * ruis, 2 * spreiding) && stap > verschil / 2 && verschil > beste) { beste = verschil; waar = i; }
+  }
+  if (!waar) return vloeiend(st, breedte, spreiding);
+  const [a, b] = [st.slice(0, waar), st.slice(waar)].map(d => metSprongen(d, breedte, spreiding));
+  return { lijn: [...a.lijn, ...b.lijn], los: [...a.los, ...b.los] };
+}
+
+/** Vloeiende lijn per stuk, met vaag erachter de punten en de lijn van punt naar punt. Zet p.glad = hoogte van de lijn bij dat punt. */
+function tekenVloeiend(k, g, x, y, lijnen) {
+  k.delen = k.delen || lijnen.filter(st => st.length > 1).map(st => { // bij aanwijzen niet opnieuw rekenen
+    const afstand = mediaan(st.slice(1).map((p, i) => p.x - st[i].x)), glad = metSprongen(st, Math.max(afstand, .026 / perDag), k.p.spreiding || 0);
+    st.forEach((p, i) => { if (!glad.los[i]) p.glad = hoogte(glad.lijn, p.x); });
+    return glad;
+  });
+  for (const st of lijnen) {
+    g.beginPath();
+    st.forEach(p => g.lineTo(x(p.x), y(p.y)));
+    g.strokeStyle = k.kleur + '48'; g.lineWidth = 1; g.stroke();
+  }
+  g.fillStyle = k.kleur + '70';
+  for (const st of lijnen) for (const p of st) if (p.glad != null) { g.beginPath(); g.arc(x(p.x), y(p.y), 2, 0, 7); g.fill(); }
+  for (const { lijn } of k.delen) {
+    g.beginPath();
+    lijn.forEach(p => g.lineTo(x(p.x), y(p.y)));
+    g.strokeStyle = k.kleur; g.lineWidth = 2.5; g.stroke();
+  }
+}
+
+/** Hoogte van de vloeiende lijn op een dag. */
+function hoogte(lijn, dag) {
+  const i = lijn.findIndex((p, i) => i && p.x >= dag || i === lijn.length - 1), a = lijn[i - 1], b = lijn[i];
+  return b.x === a.x ? b.y : a.y + (dag - a.x) / (b.x - a.x) * (b.y - a.y);
 }
 
 /** Tijdas: per stuk lijnen op maanden (en weken), tekst alleen waar plaats is. Tussen de stukken een grijze strook. */
@@ -341,11 +404,11 @@ function aanwijzer(k, g, x, y, boven, onder, W, buiten, s, kleur) {
   let p = dichtst(pt), grijs = false;
   if (!bij(p)) { p = dichtst(k.rest); grijs = true; }
   if (!bij(p)) { k.getal.textContent = '–'; return; }
-  const px = x(p.x), py = Math.max(boven, Math.min(onder, y(p.y)));
+  const glad = !grijs && p.glad != null, px = x(p.x), py = Math.max(boven, Math.min(onder, y(glad ? p.glad : p.y)));
   g.strokeStyle = '#0006'; g.lineWidth = 1; g.beginPath(); g.moveTo(px, boven); g.lineTo(px, onder); g.stroke();
   g.fillStyle = grijs ? '#7d848c' : kleur; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(px, py, 5, 0, 7); g.fill(); g.stroke();
   const wanneer = grijs || p.tot - p.van === 1 ? toon(p.van, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : reeks(p.van, p.tot - 1);
-  k.getal.textContent = met(p.y) + (wijs.k === k ? ' · ' + wanneer + (grijs ? ' · outside range' : groep.naam === 'round' ? '' : ' · ' + p.n + (p.n === 1 ? ' round' : ' rounds')) : '');
+  k.getal.replaceChildren(glad ? 'avg ' + met(p.glad) : met(p.y), glad && wijs.k === k ? pc(' · reading ' + met(p.y)) : '', wijs.k === k ? ' · ' + wanneer + (grijs ? ' · outside range' : groep.naam === 'round' ? '' : ' · ' + p.n + (p.n === 1 ? ' round' : ' rounds')) : '');
 }
 
 /** "+6.5 mBar (+24.1 %) over this period": eerste tegen laatste stukje van de periode, zoals in de app. */
