@@ -349,11 +349,29 @@ function tekenVloeiend(k, g, x, y, lijnen) {
   }
   g.fillStyle = k.kleur + '70';
   for (const st of lijnen) for (const p of st) if (p.glad != null) { g.beginPath(); g.arc(x(p.x), y(p.y), 2, 0, 7); g.fill(); }
+  verbind(k, g, x, y, lijnen);
   for (const { lijn } of k.delen) {
     g.beginPath();
     lijn.forEach(p => g.lineTo(x(p.x), y(p.y)));
     g.strokeStyle = k.kleur; g.lineWidth = 2.5; g.stroke();
   }
+}
+
+/** Trekt de lijn door periodes zonder metingen: een vloeiende verbinding, lichter omdat daar niet is gemeten. */
+function verbind(k, g, x, y, lijnen) {
+  let n = 0;
+  const stukken = lijnen.map(st => st.length > 1 ? k.delen[n++].lijn : st);
+  const helling = (a, b) => b.x === a.x ? 0 : (b.y - a.y) / (b.x - a.x);
+  g.strokeStyle = k.kleur + '66';
+  g.lineWidth = 2.5;
+  stukken.slice(1).forEach((na, i) => {
+    const voor = stukken[i], a = voor[voor.length - 1], b = na[0], h = Math.min((b.x - a.x) / 3, .02 / perDag);
+    const ha = voor.length > 1 ? helling(voor[voor.length - 2], a) : 0, hb = na.length > 1 ? helling(b, na[1]) : 0;
+    g.beginPath();
+    g.moveTo(x(a.x), y(a.y));
+    g.bezierCurveTo(x(a.x + h), y(a.y + ha * h), x(b.x - h), y(b.y - hb * h), x(b.x), y(b.y));
+    g.stroke();
+  });
 }
 
 /** Hoogte van de vloeiende lijn op een dag. */
