@@ -9,6 +9,8 @@ const BLAUW = '#1F4E79';
 let DATA, NU, EERSTE; // de metingen, vandaag en de eerste ronde
 let lijst, mee, groep, groepen, rest, van, tot, wijs = null, gepland = false, periode;
 let kaarten = [];
+let perDag; // breedte van een dag, als deel van de tijdlijn
+let stukken = []; // de tijdlijn: periodes met metingen {van, tot, a, b}; a en b = plaats tussen 0 en 1
 
 const toon = (dag, o) => datum(dag).toLocaleDateString('en-GB', { timeZone: 'UTC', ...o });
 /** Tekst die op de telefoon wegvalt, zodat een slider daar op één regel past. */
@@ -144,7 +146,7 @@ function kaart(p) {
  * Vinger: tikken of zijwaarts vegen = lijn en waarde, nog eens tikken = weg. Scrollen kiest niets.
  */
 function wijzer(k, groter) {
-  const c = k.canvas, dagBij = e => { const r = c.getBoundingClientRect(); return van + (e.clientX - r.left - k.l) / (k.r - k.l) * (tot + 1 - van); };
+  const c = k.canvas, dagBij = e => { const r = c.getBoundingClientRect(); return dagOp((e.clientX - r.left - k.l) / (k.r - k.l)); };
   let start = null, vinger = false, veegt = false;
   c.onpointerdown = e => {
     start = { x: e.clientX, y: e.clientY, dag: dagBij(e) };
@@ -176,7 +178,7 @@ function wijzer(k, groter) {
   // Een tik geeft 'click'; scrollen, ook het stoppen ervan met de vinger, niet
   c.onclick = e => {
     if (!vinger || veegt) return;
-    const dag = dagBij(e), zelfde = wijs && wijs.k === k && Math.abs(dag - wijs.dag) / (tot + 1 - van) * (k.r - k.l) < 16;
+    const dag = dagBij(e), zelfde = wijs && wijs.k === k && Math.abs(plaats(dag) - plaats(wijs.dag)) * (k.r - k.l) < 16;
     wijs = zelfde ? null : { dag, k };
     plan();
   };
@@ -184,11 +186,39 @@ function wijzer(k, groter) {
   c.onpointerleave = e => { if (e.pointerType === 'mouse' && !start) { wijs = null; plan(); } };
 }
 
+const gatVan = g => Math.max(1.6 * breedteVan(g), 22);
+
+/** Verdeelt de breedte over de periodes met metingen; een lege periode wordt een smalle strook. */
+function verdeel(groepen) {
+  stukken = [];
+  for (const { van: a, tot: b } of groepen) {
+    const l = stukken[stukken.length - 1];
+    if (l && a - l.tot + breedteVan(groep) <= gatVan(groep)) l.tot = b; else stukken.push({ van: a, tot: b });
+  }
+  if (!stukken.length) stukken = [{ van, tot: tot + 1 }];
+  const breed = Math.min(...kaarten.map(k => k.canvas.clientWidth || 1e9)) - 54, dagen = stukken.reduce((t, k) => t + k.tot - k.van, 0);
+  const strook = Math.min(14 / breed, .3 / stukken.length);
+  perDag = (1 - strook * (stukken.length - 1)) / dagen;
+  let a = 0;
+  for (const k of stukken) { k.a = a; k.b = a + (k.tot - k.van) * perDag; a = k.b + strook; }
+}
+
+/** Plaats van een dag op de tijdlijn (0–1) en andersom. */
+function plaats(dag) {
+  const k = stukken.find(k => dag <= k.tot) || stukken[stukken.length - 1];
+  return k.a + (Math.max(dag, k.van) - k.van) / (k.tot - k.van) * (k.b - k.a);
+}
+function dagOp(deel) {
+  const k = stukken.find(k => deel <= k.b) || stukken[stukken.length - 1];
+  return k.van + (Math.max(deel, k.a) - k.a) / (k.b - k.a) * (k.tot - k.van);
+}
+
 function bereken() {
   const aan = lijst.leidend.filter(k => k.aan), breed = $('grafieken').clientWidth - 70;
   mee = selectie(lijst, aan);
   groep = GROEPEN.find(g => $('punt').value ? g.naam === $('punt').value : (tot - van + 1) / breedteVan(g) * 9 <= breed) || GROEPEN[6];
   groepen = groepeer(lijst, mee, van, tot, groep);
+  verdeel($('rest').checked ? groepeer(lijst, mee.map(() => true), van, tot, groep) : groepen);
   rest = groepeer(lijst, mee.map(m => !m), van, tot, GROEPEN[0]);
   let alle = 0, binnen = 0;
   lijst.dagen.forEach((d, i) => { if (d >= van && d <= tot) { alle++; if (mee[i]) binnen++; } });
@@ -229,26 +259,26 @@ function teken(k) {
   g.clearRect(0, 0, W, H);
   g.font = '12px Roboto,system-ui,Arial,sans-serif';
   const l = k.l = 46, r = k.r = W - 8, boven = 8, onder = H - 20, pt = k.punten;
-  const x = dag => l + (dag - van) / (tot + 1 - van) * (r - l);
+  const x = dag => l + plaats(dag) * (r - l);
   const lijn = (x1, y1, x2, y2, kleur, dik = 1) => { g.strokeStyle = kleur; g.lineWidth = dik; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
   g.fillStyle = '#5f6368';
   if (!pt.length && !k.rest.length) { g.textAlign = 'center'; g.fillText('No readings in this range and period', W / 2, H / 2); k.getal.textContent = ''; return; }
   const s = schaal(k), y = v => onder - (v - s.lo) / (s.hi - s.lo) * (onder - boven), dec = Math.min(3, (String(+s.stap.toPrecision(3)).split('.')[1] || '').length);
   g.textAlign = 'right';
   for (let v = s.lo; v <= s.hi + s.stap / 1e6; v += s.stap) { lijn(l, y(v), r, y(v), '#0000001a'); g.fillText(v.toFixed(dec), l - 6, y(v) + 4); }
-  tijdas(g, x, boven, onder, H, r - l, lijn);
+  tijdas(g, x, boven, onder, H, perDag * (r - l), lijn);
 
   // Lijn (en band) per stuk zonder groot gat
-  const kleur = k.kleur, ruimte = (r - l) / (tot + 1 - van) * breedteVan(groep), dicht = ruimte < 16;
-  const gat = Math.max(1.6 * breedteVan(groep), 22), buiten = p => p.y < s.lo || p.y > s.hi, binnen = pt.filter(p => !buiten(p));
-  const stukken = [];
-  binnen.forEach((p, i) => { if (!i || p.x - binnen[i - 1].x > gat) stukken.push([]); stukken[stukken.length - 1].push(p); });
+  const kleur = k.kleur, ruimte = perDag * (r - l) * breedteVan(groep), dicht = ruimte < 16;
+  const buiten = p => p.y < s.lo || p.y > s.hi, binnen = pt.filter(p => !buiten(p));
+  const lijnen = [];
+  binnen.forEach((p, i) => { if (!i || p.x - binnen[i - 1].x > gatVan(groep)) lijnen.push([]); lijnen[lijnen.length - 1].push(p); });
   g.save();
   g.beginPath(); g.rect(l, 0, r - l + 8, H); g.clip();
   g.lineJoin = 'round';
   g.fillStyle = '#c3c8ce';
   for (const p of k.rest) if (!buiten(p)) { g.beginPath(); g.arc(x(p.x), y(p.y), 1.7, 0, 7); g.fill(); }
-  for (const st of stukken) {
+  for (const st of lijnen) {
     if (k.groot && k.p.spreiding && st.length > 1) {
       g.beginPath();
       st.forEach(p => g.lineTo(x(p.x), y(p.y + 2 * k.p.spreiding)));
@@ -276,24 +306,29 @@ function teken(k) {
   aanwijzer(k, g, x, y, boven, onder, W, buiten, s, kleur);
 }
 
-/** Lijnen op de tijdas: jaren, maanden en bij inzoomen weken en dagen; tekst alleen waar plaats is. */
-function tijdas(g, x, boven, onder, H, breed, lijn) {
-  const perDag = breed / (tot + 1 - van);
-  if (perDag * 7 > 14) for (let m = Math.ceil((van + 3) / 7) * 7 - 3; m <= tot; m += 7) lijn(x(m), boven, x(m), onder, '#0000000b');
-  const weken = perDag * 7 > 60;
+/** Tijdas: per stuk lijnen op maanden (en weken), tekst alleen waar plaats is. Tussen de stukken een grijze strook. */
+function tijdas(g, x, boven, onder, H, dagBreed, lijn) {
+  const weken = dagBreed * 7 > 60, elke = [1, 2, 3, 6, 12].find(n => dagBreed * 30.5 * n > 52) || 12, eind = Math.max(...stukken.map(k => x(k.tot)));
   g.textAlign = 'left';
-  let vrij = -1e9;
-  const tekst = (dag, t) => { const px = Math.max(x(dag), x(van)); if (px < vrij || px + g.measureText(t).width > x(tot + 1) + 6) return; g.fillText(t, px + 1, H - 5); vrij = px + g.measureText(t).width + 12; };
-  g.fillStyle = '#5f6368';
-  const d = datum(van), maanden = [];
-  for (let m = 0; ; m++) { const dag = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + m, 1) / DAG; if (dag > tot) break; maanden.push(dag); }
-  const elke = [1, 2, 3, 6, 12].find(n => perDag * 30.5 * n > 52) || 12;
-  for (const dag of maanden) {
-    const m = datum(dag).getUTCMonth();
-    if (dag >= van) lijn(x(dag), boven, x(dag), onder, m === 0 ? '#00000055' : '#00000014');
-    if (!weken && (dag < van ? maanden.length < 2 || x(maanden[1]) - x(van) > 60 : m % elke === 0)) tekst(dag, toon(dag, m === 0 || dag <= van ? { month: 'short', year: 'numeric' } : { month: 'short' }));
-  }
-  if (weken) for (let m = Math.ceil((van + 3) / 7) * 7 - 3, n = 0; m <= tot; m += 7) tekst(m, toon(m, n++ ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' }));
+  let vrij = -1e9, jaar = null;
+  const tekst = (dag, px) => {
+    const j = datum(dag).getUTCFullYear(), o = weken ? { day: 'numeric', month: 'short' } : { month: 'short' };
+    const t = toon(dag, j !== jaar ? { ...o, year: 'numeric' } : o), w = g.measureText(t).width;
+    if (px < vrij || px + w > eind + 6) return;
+    g.fillStyle = '#5f6368'; g.fillText(t, px + 1, H - 5); vrij = px + w + 12; jaar = j;
+  };
+  stukken.forEach((k, i) => {
+    const a = k.van, begin = x(a + 1e-6), px = d => d <= a ? begin : x(d);
+    if (i) { const eindVorige = x(stukken[i - 1].tot); g.fillStyle = '#e6e9ed'; g.fillRect(eindVorige, boven, begin - eindVorige, onder - boven); }
+    if (dagBreed * 7 > 14) for (let m = Math.ceil((a + 3) / 7) * 7 - 3; m < k.tot; m += 7) lijn(px(m), boven, px(m), onder, '#0000000b');
+    const d = datum(a), maanden = [];
+    for (let m = 1; ; m++) { const dag = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + m, 1) / DAG; if (dag >= k.tot) break; maanden.push(dag); }
+    if (d.getUTCDate() === 1) maanden.unshift(a);
+    for (const dag of maanden) lijn(px(dag), boven, px(dag), onder, datum(dag).getUTCMonth() === 0 ? '#00000055' : '#00000014');
+    if (weken) { tekst(a, begin); for (let m = Math.ceil((a + 3) / 7) * 7 - 3; m < k.tot; m += 7) tekst(m, px(m)); return; }
+    if (stukken.length > 1 || !maanden.length || px(maanden[0]) - begin > 60) tekst(a, begin);
+    for (const dag of maanden) if (datum(dag).getUTCMonth() % elke === 0 && x(k.tot) - px(dag) > 40) tekst(dag, px(dag));
+  });
 }
 
 function aanwijzer(k, g, x, y, boven, onder, W, buiten, s, kleur) {
