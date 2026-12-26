@@ -23,7 +23,9 @@ const reeks = (a, b) => {
   const m = { month: 'short', year: 'numeric' }, een = toon(a, m) === toon(b, m);
   return toon(a, een ? { day: 'numeric' } : { day: 'numeric', month: 'short' }) + (een ? '–' : ' – ') + lang(b);
 };
-const leidGetal = (v, k) => v.toFixed(k.hi - k.lo >= 30 ? 0 : 1);
+/** Getal met een komma, zoals in de app: 2.5 wordt 2,5. */
+const komma = getal => String(getal).replace('.', ',');
+const leidGetal = (v, k) => komma(v.toFixed(k.hi - k.lo >= 30 ? 0 : 1));
 
 /** Tekent hooguit één keer per schermbeeld opnieuw, hoe snel er ook wordt geschoven. */
 function plan(rekenen) {
@@ -49,7 +51,7 @@ function schuif(k) {
   const vink = maak('input', { type: 'checkbox', checked: k.aan });
   const balk = maak('input', { type: 'range', min: k.lo, max: k.hi, step: stap, value: k.stand, ariaLabel: k.naam });
   const getal = maak('b'), gebied = maak('i'), spoor = maak('div', { className: 'spoor' }, gebied, balk);
-  const pct = maak('select', { ariaLabel: 'Range around ' + k.naam }, ...[2, 5, 7.5, 10, 15, 20, 30].map(p => new Option('±' + p + ' %', p, false, p === k.procent)));
+  const pct = maak('select', { ariaLabel: 'Range around ' + k.naam }, ...[2, 5, 7.5, 10, 15, 20, 30].map(p => new Option('±' + komma(p) + ' %', p, false, p === k.procent)));
   const vak = maak('div', {}, maak('div', { className: 'kop' }, maak('label', {}, vink, k.naam), getal), spoor,
     maak('div', { className: 'onder' }, maak('span', { textContent: leidGetal(k.lo, k) }), pct, maak('span', { textContent: leidGetal(k.hi, k) })));
   const zet = () => {
@@ -71,7 +73,7 @@ function schuif(k) {
 
 function toonWeg(k) {
   $('weg').querySelector('h2').textContent = k.naam + ': ' + k.weg.length + (k.weg.length === 1 ? ' reading' : ' readings') + ' left out';
-  $('weg').querySelector('ul').replaceChildren(...k.weg.map(e => maak('li', { textContent: e[1] + ' ' + k.p.unit + ' · ' + lang(e[0]) })));
+  $('weg').querySelector('ul').replaceChildren(...k.weg.map(e => maak('li', { textContent: komma(e[1]) + ' ' + k.p.unit + ' · ' + lang(e[0]) })));
   $('weg').showModal();
 }
 
@@ -259,7 +261,7 @@ function teken(k) {
   if (!pt.length && !k.rest.length) { g.textAlign = 'center'; g.fillText('No readings in this range and period', W / 2, H / 2); k.getal.textContent = ''; return; }
   const s = schaal(k), y = v => onder - (v - s.lo) / (s.hi - s.lo) * (onder - boven), dec = Math.min(3, (String(+s.stap.toPrecision(3)).split('.')[1] || '').length);
   g.textAlign = 'right';
-  for (let v = s.lo; v <= s.hi + s.stap / 1e6; v += s.stap) { lijn(l, y(v), r, y(v), '#0000001a'); g.fillText(v.toFixed(dec), l - 6, y(v) + 4); }
+  for (let v = s.lo; v <= s.hi + s.stap / 1e6; v += s.stap) { lijn(l, y(v), r, y(v), '#0000001a'); g.fillText(komma(v.toFixed(dec)), l - 6, y(v) + 4); }
   tijdas(g, x, boven, onder, H, perDag * (r - l), lijn);
 
   // Lijn per stuk zonder groot gat
@@ -410,7 +412,7 @@ function tijdas(g, x, boven, onder, H, dagBreed, lijn) {
 }
 
 function aanwijzer(k, g, x, y, boven, onder, W, buiten, s, kleur) {
-  const pt = k.punten, met = v => v.toFixed(k.p.dec) + ' ' + k.p.unit;
+  const pt = k.punten, met = v => komma(v.toFixed(k.p.dec)) + ' ' + k.p.unit;
   if (!wijs) { k.getal.textContent = ''; return; }
   if (wijs.van != null) { g.fillStyle = '#2b7bbf2b'; g.fillRect(x(wijs.van), boven, x(wijs.dag) - x(wijs.van), onder - boven); }
   // Dichtstbijzijnde punt; is er geen punt in de buurt, dan een grijze ronde van buiten het gebied
@@ -426,12 +428,12 @@ function aanwijzer(k, g, x, y, boven, onder, W, buiten, s, kleur) {
   k.getal.replaceChildren(glad ? 'avg ' + met(p.glad) : met(p.y), glad && wijs.k === k ? pc(' · reading ' + met(p.y)) : '', wijs.k === k ? ' · ' + wanneer + (grijs ? ' · outside range' : groep.naam === 'round' ? '' : ' · ' + p.n + (p.n === 1 ? ' round' : ' rounds')) : '');
 }
 
-/** "+6.5 mBar (+24.1 %) over this period": eerste tegen laatste stukje van de periode, zoals in de app. */
+/** "+6,5 mBar (+24,1 %) over this period": eerste tegen laatste stukje van de periode, zoals in de app. */
 function verschil(k) {
   const pt = k.punten, n = Math.max(3, Math.round(pt.length / 8));
   if (pt.length < 2) return 'Too few readings in this range';
   const a = mediaan(pt.slice(0, n).map(p => p.y)), v = mediaan(pt.slice(-n).map(p => p.y)) - a, teken = w => w >= 0 ? '+' : '−';
-  return teken(v) + Math.abs(v).toFixed(k.p.dec) + ' ' + k.p.unit + (a ? ' (' + teken(v / Math.abs(a)) + Math.abs(v / a * 100).toFixed(1) + ' %)' : '') + ' over this period';
+  return teken(v) + komma(Math.abs(v).toFixed(k.p.dec)) + ' ' + k.p.unit + (a ? ' (' + teken(v / Math.abs(a)) + komma(Math.abs(v / a * 100).toFixed(1)) + ' %)' : '') + ' over this period';
 }
 
 // ---------- Start ----------
