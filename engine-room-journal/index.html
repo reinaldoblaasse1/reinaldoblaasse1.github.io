@@ -62,7 +62,7 @@ dialog{border:0;border-radius:14px;padding:20px;max-width:420px;width:calc(100% 
 dialog h2{margin:0 0 8px}dialog ul{padding-left:18px;max-height:40vh;overflow:auto}
 #extra{border:1px solid var(--rand);border-radius:7px;background:#fff;color:var(--blauw);height:32px;padding:0 11px;cursor:pointer;white-space:nowrap}
 #kies[open]{display:flex;flex-direction:column;height:min(640px,calc(100dvh - 32px));max-width:460px}
-#kies p{margin:0 0 10px;font-size:14px;color:var(--grijs)}#kies form{margin-top:12px}
+#kies p{margin:0 0 10px;font-size:14px;color:var(--grijs)}#kies form{margin-top:12px}#kies p.fout{color:#D70015;font-weight:500}
 #kieszoek{border:1px solid var(--rand);border-radius:7px;height:40px;padding:0 10px;font-size:16px;width:100%;flex:none}
 #kieslijst{flex:1;overflow:auto;margin-top:8px}
 #kies summary{position:sticky;top:0;background:#fff;font-weight:500;padding:10px 2px;cursor:pointer;border-bottom:1px solid var(--rand)}
@@ -105,13 +105,13 @@ dialog button{border:0;background:var(--blauw);color:#fff;border-radius:20px;hei
 <header><h1>Engine Room Journal</h1><small id="schip"></small><nav id="lijsten" role="tablist"></nav></header>
 <div id="melding" role="status">Loading…</div>
 <div id="balk" hidden>
- <button id="meer" aria-expanded="false"><b id="kort"></b><span>Sliders</span></button>
+ <button id="meer" aria-expanded="false"><b id="kort"></b><span>Conditions</span></button>
  <div id="sliders"></div>
  <div id="regel">
-  <button id="extra" title="Use any reading as a slider">+ Slider</button>
+  <button id="extra" title="Compare rounds at the same operating conditions">+ Condition</button>
   <div id="snel"><button data-d="0">All</button><button data-d="365"><span class="pc">1 year</span><span class="tel">1 yr</span></button><button data-d="91"><span class="pc">3 months</span><span class="tel">3 mo</span></button><button data-d="30"><span class="pc">1 month</span><span class="tel">1 mo</span></button></div>
   <label class="extra">One dot per <select id="punt"><option value="">auto</option></select></label>
-  <label title="Light grey dots: rounds outside the slider range"><input id="rest" type="checkbox"> <span><span class="pc">Rounds outside</span><span class="tel">Outside</span> range</span></label>
+  <label title="Light grey dots: rounds outside the operating conditions"><input id="rest" type="checkbox"> <span><span class="pc">Rounds outside</span><span class="tel">Outside</span> range</span></label>
   <button id="opties" class="tel" aria-expanded="false">More</button>
   <input id="zoek" class="extra" type="search" placeholder="Find a reading" aria-label="Find a reading">
   <span id="teller"></span>
@@ -119,10 +119,10 @@ dialog button{border:0;background:var(--blauw);color:#fff;border-radius:20px;hei
 </div>
 <main id="grafieken"></main>
 <dialog id="weg"><h2></h2><p>Far from normal and rare. Not used for the slider range.</p><ul></ul><form method="dialog"><button>OK</button></form></dialog>
-<dialog id="kies"><h2>Extra sliders</h2><p id="kiestekst" role="status"></p><input id="kieszoek" type="search" placeholder="Find a reading" aria-label="Find a reading to use as slider"><div id="kieslijst"></div><form method="dialog"><button>Done</button></form></dialog>
+<dialog id="kies"><h2>Operating conditions</h2><p id="kiestekst" role="status"></p><input id="kieszoek" type="search" placeholder="Find a reading" aria-label="Find a reading to use as condition"><div id="kieslijst"></div><form method="dialog"><button>Done</button></form></dialog>
 <script>
 // Ophogen bij elke wijziging aan de pagina of de scripts: dan zien bezoekers de nieuwe versie direct (zie nieuwePagina in laden.js).
-const VERSIE = 10;
+const VERSIE = 11;
 for (const naam of ['rekenen.js', 'pagina.js', 'laden.js']) document.body.append(Object.assign(document.createElement('script'), { src: naam + '?v=' + VERSIE, async: false }));
 </script>
 </body>
