@@ -162,10 +162,11 @@ function bouwGrafieken() {
   wijs = null;
   kaarten = [];
   const uit = [], woord = $('zoek').value.trim().toLowerCase();
-  for (const l of [true, false]) {
-    const deel = lijst.metingen.filter(p => p.let === l && p.name.toLowerCase().includes(woord));
-    if (deel.length) uit.push(maak('h2', { textContent: l ? 'Needs attention' : 'Stable' }), ...deel.map(kaart));
-  }
+  const deel = l => lijst.metingen.filter(p => p.let === l && p.name.toLowerCase().includes(woord)).map(kaart);
+  const melding = deel(true), rest = deel(false);
+  if (melding.length) uit.push(maak('h2', { textContent: 'Needs attention' }), ...melding);
+  if (melding.length && rest.length) uit.push(maak('div', { className: 'los' })); // ruimte tussen de meldingen en de rest
+  uit.push(...rest);
   $('grafieken').replaceChildren(...(uit.length ? uit : [maak('p', { id: 'leeg', textContent: 'No readings found' })]));
 }
 
