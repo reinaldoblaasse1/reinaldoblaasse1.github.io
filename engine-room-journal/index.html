@@ -48,7 +48,7 @@ nav [aria-selected=true]{background:#fff;color:var(--ink);font-weight:500}
 main{padding:0 6px 60px}
 h2{font-size:17px;font-weight:500;margin:14px 8px 2px}
 article.let{background:#FFF8EE}
-.los{height:14px}
+.los{min-height:14px;margin:0;padding:0 8px;font-size:13px;color:var(--grijs)}.los:not(:empty){padding:10px 8px 6px}
 article{border-top:1px solid #eceef1;padding:5px 0 0}
 article h3{margin:0;font-size:15px;font-weight:500;line-height:1.35}
 article header{all:unset;display:flex;flex-wrap:wrap;gap:0 12px;align-items:baseline;padding:0 8px;cursor:pointer}
@@ -124,7 +124,7 @@ dialog button{border:0;background:var(--blauw);color:#fff;border-radius:20px;hei
 <dialog id="kies"><h2>Operating conditions</h2><p id="kiestekst" role="status"></p><input id="kieszoek" type="search" placeholder="Find a reading" aria-label="Find a reading to use as condition"><div id="kieslijst"></div><form method="dialog"><button>Done</button></form></dialog>
 <script>
 // Ophogen bij elke wijziging aan de pagina of de scripts: dan zien bezoekers de nieuwe versie direct (zie nieuwePagina in laden.js).
-const VERSIE = 12;
+const VERSIE = 13;
 for (const naam of ['rekenen.js', 'pagina.js', 'laden.js']) document.body.append(Object.assign(document.createElement('script'), { src: naam + '?v=' + VERSIE, async: false }));
 </script>
 </body>

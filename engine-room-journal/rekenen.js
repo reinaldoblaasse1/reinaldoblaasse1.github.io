@@ -115,18 +115,19 @@ function spreiding(lijst, p, nu) {
 /** Welke rondes liggen binnen het gebied van alle aangevinkte leidende waarden? */
 const selectie = (lijst, leidend) => lijst.dagen.map((d, i) => leidend.every(k => k.x[i] != null && Math.abs(k.x[i] - k.stand) <= k.half));
 
-/** Needs attention: laatste 3 maanden tegen dezelfde 3 maanden een jaar eerder, meer dan 2× de spreiding, minstens 10 rondes. */
+/** Zet per meetwaarde let (Needs attention) en beoordeeld (genoeg rondes om te vergelijken): laatste 3 maanden tegen dezelfde 3 maanden een jaar eerder, meer dan 2× de spreiding, minstens 10 rondes. */
 function aandacht(lijst, nu) {
   const d = datum(nu), maand = n => Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1) / DAG;
   const L = lijst.leidend.map(k => ({ ...k, half: (k.hi - k.lo) * 0.1, stand: k.start }));
   const keuzes = [selectie(lijst, L), selectie(lijst, L.filter(k => k.eigen))];
   lijst.metingen.forEach(p => {
-    p.let = false;
+    p.let = p.beoordeeld = false;
     if (!p.spreiding) return;
     for (const mee of keuzes) {
       const w = (van, tot) => p.values.filter((v, i) => v != null && mee[i] && lijst.dagen[i] >= van && lijst.dagen[i] < tot);
       const a = w(maand(-2), maand(1)), b = w(maand(-14), maand(-11));
       if (a.length < 10 || b.length < 10) continue;
+      p.beoordeeld = true;
       p.let = Math.abs(mediaan(a) - mediaan(b)) > 2 * p.spreiding;
       break;
     }
