@@ -157,6 +157,12 @@ function zetPeriode(a, b) {
 
 const ziet = new IntersectionObserver(es => { es.forEach(e => { e.target.kaart.zichtbaar = e.isIntersecting; }); plan(); }, { rootMargin: '300px' });
 
+/** Tekst bij te weinig rondes om met vorig jaar te vergelijken; geldt dat niet voor de hele lijst, dan met de namen erbij. */
+function onvoldoende() {
+  const weg = lijst.metingen.filter(p => !p.beoordeeld), tekst = 'Insufficient data for a reliable trend assessment';
+  return !weg.length ? '' : weg.length === lijst.metingen.length ? tekst : tekst + ': ' + weg.map(p => p.name).join(', ');
+}
+
 function bouwGrafieken() {
   ziet.disconnect();
   wijs = null;
@@ -165,7 +171,8 @@ function bouwGrafieken() {
   const deel = l => lijst.metingen.filter(p => p.let === l && p.name.toLowerCase().includes(woord)).map(kaart);
   const melding = deel(true), rest = deel(false);
   if (melding.length) uit.push(maak('h2', { textContent: 'Needs attention' }), ...melding);
-  if (melding.length && rest.length) uit.push(maak('div', { className: 'los' })); // ruimte tussen de meldingen en de rest
+  const regel = onvoldoende();
+  if (rest.length && (melding.length || regel)) uit.push(maak('p', { className: 'los', textContent: regel })); // ook als ruimte na de meldingen
   uit.push(...rest);
   $('grafieken').replaceChildren(...(uit.length ? uit : [maak('p', { id: 'leeg', textContent: 'No readings found' })]));
 }
