@@ -43,29 +43,31 @@ function kies(l) {
   [...$('lijsten').children].forEach((b, i) => b.setAttribute('aria-selected', DATA.lists[i] === l));
   bouwSliders();
   bouwGrafieken();
-  plan(true);
 }
 
-const sliders = l => [...l.leidend, ...l.extra];
+/** De sliders op de pagina: de standaardsliders die niet zijn weggehaald en de zelf gekozen sliders. */
+const sliders = l => [...l.leidend.filter(k => !k.verborgen), ...l.extra];
 
 function bouwSliders() {
   $('sliders').replaceChildren(...sliders(lijst).map(schuif), periodeSchuif());
-  $('extra').textContent = '+ Slider' + (lijst.extra.length ? ' (' + lijst.extra.length + ')' : '');
+  $('extra').textContent = '+ Condition (' + sliders(lijst).length + ')';
+  plan(true); // ook als er geen enkele slider over is
 }
 
-const MAX_EXTRA = 4; // meer sliders laten bijna geen rondes over en vullen op de telefoon het hele scherm
+const MAX_SLIDERS = 8; // meer sliders laten bijna geen rondes over en vullen op de telefoon het hele scherm
 
-/** Venster met alle meetwaarden, eigen lijst eerst: aanvinken geeft een extra slider, uitvinken haalt hem weg. */
+/** Venster met alle meetwaarden, eigen lijst eerst: aanvinken geeft een slider, uitvinken haalt hem weg. */
 function toonKeuze() {
-  const woord = $('kieszoek').value.trim().toLowerCase(), vol = lijst.extra.length >= MAX_EXTRA;
+  const woord = $('kieszoek').value.trim().toLowerCase(), aantal = sliders(lijst).length, vol = aantal >= MAX_SLIDERS;
   const open = new Set([...$('kieslijst').querySelectorAll('details[open]')].map(d => d.dataset.lijst));
   const groepjes = [lijst, ...DATA.lists.filter(l => l !== lijst)].map(l => {
     const regels = l.params.filter(p => !isTeller(p) && p.values.some(v => v != null) && (l.name + ' ' + p.name).toLowerCase().includes(woord)).map(p => {
       const id = l === lijst ? p.id : l.name + '|' + p.id;
-      const vast = lijst.leidend.some(k => k.id === id), gekozen = lijst.extra.some(k => k.id === id);
-      const vink = maak('input', { type: 'checkbox', checked: vast || gekozen, disabled: vast || (vol && !gekozen) });
+      const vast = lijst.leidend.find(k => k.id === id), gekozen = sliders(lijst).some(k => k.id === id);
+      const vink = maak('input', { type: 'checkbox', checked: gekozen, disabled: vol && !gekozen });
       vink.onchange = () => {
-        if (vink.checked) lijst.extra.push(extraSlider(DATA, lijst, id, NU));
+        if (vast) Object.assign(vast, { verborgen: !vink.checked, aan: vink.checked });
+        else if (vink.checked) lijst.extra.push(extraSlider(DATA, lijst, id, NU));
         else lijst.extra = lijst.extra.filter(k => k.id !== id);
         bouwSliders();
         toonKeuze();
@@ -83,7 +85,17 @@ function toonKeuze() {
   if (!$('kieslijst').children.length) $('kieslijst').textContent = 'No readings found';
   $('kieslijst').scrollTop = hoog;
   const over = selectie(lijst, sliders(lijst).filter(k => k.aan)).filter((m, i) => m && lijst.dagen[i] >= van && lijst.dagen[i] <= tot).length;
-  $('kiestekst').textContent = lijst.extra.length + ' of ' + MAX_EXTRA + ' chosen · ' + over + ' rounds left' + (vol ? '. Untick one to choose another.' : '');
+  $('kiestekst').className = '';
+  $('kiestekst').textContent = aantal + ' of ' + MAX_SLIDERS + ' chosen · ' + over + ' rounds left' + (vol ? '. Untick one to choose another.' : '');
+}
+
+/** Zonder slider gaat het venster niet dicht, ook niet met Escape of de terugknop van de telefoon. */
+function magDicht(e) {
+  if (sliders(lijst).length) return;
+  e.preventDefault();
+  $('kiestekst').className = 'fout';
+  $('kiestekst').textContent = 'Select at least one condition';
+  if (!$('kies').open) $('kies').showModal(); // de browser kan een tweede Escape niet laten tegenhouden
 }
 
 function schuif(k) {
@@ -501,9 +513,9 @@ function toonData(data) {
   if (zelfde) {
     voorbereiden(data, zelfde, NU);
     zelfde.extra = vorige.extra.map(o => extraSlider(data, zelfde, o.id, NU)).filter(Boolean);
-    for (const k of sliders(zelfde)) {
-      const oud = sliders(vorige).find(o => o.id === k.id);
-      if (oud) Object.assign(k, { stand: Math.max(k.lo, Math.min(k.hi, oud.stand)), procent: oud.procent, aan: oud.aan });
+    for (const k of [...zelfde.leidend, ...zelfde.extra]) {
+      const oud = [...vorige.leidend, ...vorige.extra].find(o => o.id === k.id);
+      if (oud) Object.assign(k, { stand: Math.max(k.lo, Math.min(k.hi, oud.stand)), procent: oud.procent, aan: oud.aan, verborgen: oud.verborgen });
     }
   }
   kies(zelfde || data.lists[0]);
@@ -511,11 +523,12 @@ function toonData(data) {
 
 $('extra').onclick = () => { $('kieszoek').value = ''; $('kieslijst').replaceChildren(); toonKeuze(); $('kies').showModal(); $('kieslijst').scrollTop = 0; };
 $('kieszoek').oninput = toonKeuze;
+$('kies').querySelector('form').onsubmit = $('kies').oncancel = $('kies').onclose = magDicht;
 $('punt').append(...GROEPEN.map(g => new Option(g.naam, g.naam)));
 $('punt').onchange = $('rest').onchange = () => plan(true);
 $('zoek').oninput = () => { bouwGrafieken(); plan(true); };
 $('snel').onclick = e => { const b = e.target.closest('button'); if (b) zetPeriode(+b.dataset.d ? NU - b.dataset.d : EERSTE, NU); };
-$('meer').onclick = () => { const open = $('balk').classList.toggle('open'); $('meer').setAttribute('aria-expanded', open); $('meer').lastElementChild.textContent = open ? 'Close' : 'Sliders'; };
+$('meer').onclick = () => { const open = $('balk').classList.toggle('open'); $('meer').setAttribute('aria-expanded', open); $('meer').lastElementChild.textContent = open ? 'Close' : 'Conditions'; };
 $('opties').onclick = () => { const alles = $('regel').classList.toggle('alles'); $('opties').setAttribute('aria-expanded', alles); $('opties').textContent = alles ? 'Less' : 'More'; };
 new ResizeObserver(() => { if (lijst) plan(true); }).observe($('grafieken'));
 addEventListener('scroll', () => { if (wijs && matchMedia('(hover: hover)').matches) { wijs = null; plan(); } }, { passive: true });
