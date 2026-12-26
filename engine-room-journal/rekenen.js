@@ -9,13 +9,16 @@ function mediaan(v) {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
+/** Zoekt een meetwaarde op id: "Meetwaarde" uit de lijst zelf of "Lijst|Meetwaarde" uit een andere lijst. */
+function zoekWaarde(data, lijst, id) {
+  const i = id.indexOf('|'), l = i < 0 ? lijst : data.lists.find(x => x.name === id.slice(0, i));
+  const p = l && l.params.find(q => q.id === id.slice(i + 1));
+  return p && { id, p, l, eigen: i < 0, naam: i < 0 ? p.name : p.name + ' (' + l.name + ')' };
+}
+
 /** Leidende waarden van een lijst: gekozen in de app, anders belasting/toerental uit de template. */
 function leidendVan(data, lijst) {
-  const zoek = id => {
-    const i = id.indexOf('|'), l = i < 0 ? lijst : data.lists.find(x => x.name === id.slice(0, i));
-    const p = l && l.params.find(q => q.id === id.slice(i + 1));
-    return p && { id, p, l, eigen: i < 0, naam: i < 0 ? p.name : p.name + ' (' + l.name + ')' };
-  };
+  const zoek = id => zoekWaarde(data, lijst, id);
   const gekozen = (data.leading[lijst.name] || []).map(zoek).filter(Boolean);
   const gok = lijst.params.filter(p => /^(%|rpm)$/i.test(p.unit) && /load|speed|rpm|power/i.test(p.name)).map(p => zoek(p.id));
   return (gekozen.length ? gekozen : gok).slice(0, 4);
@@ -130,23 +133,38 @@ function aandacht(lijst, nu) {
   });
 }
 
+/** Vult de reeks, het bereik en de startstand van een slider in. */
+function maakSlider(lijst, k, nu) {
+  k.x = leidendeReeks(lijst, k);
+  k.weg = uitschieters(k);
+  const fout = new Set(k.weg.map(e => e[1])), v = k.x.filter(x => x != null && !fout.has(x));
+  k.lo = v.length ? Math.min(...v) : 0;
+  k.hi = v.length ? Math.max(...v) : 1;
+  const jaar = k.x.filter((x, i) => x != null && lijst.dagen[i] >= nu - 365);
+  k.start = k.stand = mediaan(jaar.length ? jaar : k.x.filter(x => x != null)) || 0;
+  k.procent = 10;
+  k.aan = k.eigen;
+}
+
+/** Zelf gekozen slider, alleen om te bekijken: telt niet mee voor de normale spreiding en Needs attention. */
+function extraSlider(data, lijst, id, nu) {
+  const k = zoekWaarde(data, lijst, id);
+  if (!k) return null;
+  maakSlider(lijst, k, nu);
+  k.aan = true;
+  return k;
+}
+
+const isTeller = p => /run hours/i.test(p.name) || /^hrs/i.test(p.unit);
+
 /** Maakt een lijst klaar voor gebruik (één keer, bij het openen van die lijst). */
 function voorbereiden(data, lijst, nu) {
   if (lijst.leidend) return;
   data.lists.forEach(l => { l.dagen = l.dagen || l.dates.map(naarDag); });
   lijst.leidend = leidendVan(data, lijst);
-  lijst.leidend.forEach(k => {
-    k.x = leidendeReeks(lijst, k);
-    k.weg = uitschieters(k);
-    const fout = new Set(k.weg.map(e => e[1])), v = k.x.filter(x => x != null && !fout.has(x));
-    k.lo = v.length ? Math.min(...v) : 0;
-    k.hi = v.length ? Math.max(...v) : 1;
-    const jaar = k.x.filter((x, i) => x != null && lijst.dagen[i] >= nu - 365);
-    k.start = k.stand = mediaan(jaar.length ? jaar : k.x.filter(x => x != null)) || 0;
-    k.procent = 10;
-    k.aan = k.eigen;
-  });
-  lijst.metingen = lijst.params.filter(p => !/run hours/i.test(p.name) && !/^hrs/i.test(p.unit)
+  lijst.leidend.forEach(k => maakSlider(lijst, k, nu));
+  lijst.extra = [];
+  lijst.metingen = lijst.params.filter(p => !isTeller(p)
     && !lijst.leidend.some(k => k.p === p) && p.values.some(v => v != null));
   lijst.metingen.forEach(p => {
     p.spreiding = spreiding(lijst, p, nu);

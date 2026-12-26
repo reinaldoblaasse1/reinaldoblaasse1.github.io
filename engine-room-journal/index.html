@@ -24,7 +24,7 @@ nav [aria-selected=true]{background:#fff;color:var(--ink);font-weight:500}
 .kop{display:flex;justify-content:space-between;align-items:center;min-height:30px;gap:8px}
 .kop label{display:flex;align-items:center;gap:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kop input{width:17px;height:17px;accent-color:var(--blauw);flex:none;margin:0}
-.kop b{font-weight:500;white-space:nowrap}
+.kop b{flex:none;font-weight:500;white-space:nowrap}
 .kop b button{width:22px;height:22px;border:0;border-radius:50%;background:#D70015;color:#fff;font-size:12px;cursor:pointer;margin-left:5px;padding:0}
 .onder{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--grijs);height:20px}
 .onder select{border:0;background:none;color:var(--blauw);font-size:13px;cursor:pointer}
@@ -60,6 +60,15 @@ article.groot canvas{height:374px}
 [hidden]{display:none!important}
 dialog{border:0;border-radius:14px;padding:20px;max-width:420px;width:calc(100% - 32px);box-shadow:0 10px 40px #0005}
 dialog h2{margin:0 0 8px}dialog ul{padding-left:18px;max-height:40vh;overflow:auto}
+#extra{border:1px solid var(--rand);border-radius:7px;background:#fff;color:var(--blauw);height:32px;padding:0 11px;cursor:pointer;white-space:nowrap}
+#kies[open]{display:flex;flex-direction:column;height:min(640px,calc(100dvh - 32px));max-width:460px}
+#kies p{margin:0 0 10px;font-size:14px;color:var(--grijs)}#kies form{margin-top:12px}
+#kieszoek{border:1px solid var(--rand);border-radius:7px;height:40px;padding:0 10px;font-size:16px;width:100%;flex:none}
+#kieslijst{flex:1;overflow:auto;margin-top:8px}
+#kies summary{position:sticky;top:0;background:#fff;font-weight:500;padding:10px 2px;cursor:pointer;border-bottom:1px solid var(--rand)}
+#kies label{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 2px;cursor:pointer}
+#kies label:has(:disabled){color:var(--grijs);cursor:default}
+#kies label input{width:19px;height:19px;margin:0;flex:none;accent-color:var(--blauw)}#kies label small{margin-left:auto;font-size:13px;color:var(--grijs)}
 dialog button{border:0;background:var(--blauw);color:#fff;border-radius:20px;height:40px;padding:0 24px;cursor:pointer}
 @media(max-width:700px){
  #balk{padding:0 10px}#balk.open{padding-bottom:6px}
@@ -99,6 +108,7 @@ dialog button{border:0;background:var(--blauw);color:#fff;border-radius:20px;hei
  <button id="meer" aria-expanded="false"><b id="kort"></b><span>Sliders</span></button>
  <div id="sliders"></div>
  <div id="regel">
+  <button id="extra" title="Use any reading as a slider">+ Slider</button>
   <div id="snel"><button data-d="0">All</button><button data-d="365"><span class="pc">1 year</span><span class="tel">1 yr</span></button><button data-d="91"><span class="pc">3 months</span><span class="tel">3 mo</span></button><button data-d="30"><span class="pc">1 month</span><span class="tel">1 mo</span></button></div>
   <label class="extra">One dot per <select id="punt"><option value="">auto</option></select></label>
   <label title="Light grey dots: rounds outside the slider range"><input id="rest" type="checkbox"> <span><span class="pc">Rounds outside</span><span class="tel">Outside</span> range</span></label>
@@ -109,9 +119,10 @@ dialog button{border:0;background:var(--blauw);color:#fff;border-radius:20px;hei
 </div>
 <main id="grafieken"></main>
 <dialog id="weg"><h2></h2><p>Far from normal and rare. Not used for the slider range.</p><ul></ul><form method="dialog"><button>OK</button></form></dialog>
+<dialog id="kies"><h2>Extra sliders</h2><p id="kiestekst" role="status"></p><input id="kieszoek" type="search" placeholder="Find a reading" aria-label="Find a reading to use as slider"><div id="kieslijst"></div><form method="dialog"><button>Done</button></form></dialog>
 <script>
 // Ophogen bij elke wijziging aan de pagina of de scripts: dan zien bezoekers de nieuwe versie direct (zie nieuwePagina in laden.js).
-const VERSIE = 9;
+const VERSIE = 10;
 for (const naam of ['rekenen.js', 'pagina.js', 'laden.js']) document.body.append(Object.assign(document.createElement('script'), { src: naam + '?v=' + VERSIE, async: false }));
 </script>
 </body>
