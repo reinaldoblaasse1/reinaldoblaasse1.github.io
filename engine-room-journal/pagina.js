@@ -157,17 +157,6 @@ function zetPeriode(a, b) {
 
 const ziet = new IntersectionObserver(es => { es.forEach(e => { e.target.kaart.zichtbaar = e.isIntersecting; }); plan(); }, { rootMargin: '300px' });
 
-/**
- * Begin van de meetwaarden zonder melding: alleen tekst als er te weinig rondes zijn om met vorig jaar te vergelijken.
- * Zonder die regel zou het lijken alsof alles in orde is.
- */
-function nietGekeurd() {
-  const weg = lijst.metingen.filter(p => !p.gekeurd), reden = 'not checked for changes: too few rounds to compare with last year';
-  if (!weg.length) return maak('div', { className: 'los' });
-  if (weg.length === lijst.metingen.length) return maak('div', { className: 'los', textContent: lijst.name + ' ' + reden });
-  return maak('details', { className: 'los' }, maak('summary', { textContent: weg.length + (weg.length === 1 ? ' reading ' : ' readings ') + reden }), weg.map(p => p.name).join(', '));
-}
-
 function bouwGrafieken() {
   ziet.disconnect();
   wijs = null;
@@ -176,7 +165,8 @@ function bouwGrafieken() {
   const deel = l => lijst.metingen.filter(p => p.let === l && p.name.toLowerCase().includes(woord)).map(kaart);
   const melding = deel(true), rest = deel(false);
   if (melding.length) uit.push(maak('h2', { textContent: 'Needs attention' }), ...melding);
-  if (rest.length) uit.push(nietGekeurd(), ...rest);
+  if (melding.length && rest.length) uit.push(maak('div', { className: 'los' })); // ruimte tussen de meldingen en de rest
+  uit.push(...rest);
   $('grafieken').replaceChildren(...(uit.length ? uit : [maak('p', { id: 'leeg', textContent: 'No readings found' })]));
 }
 
