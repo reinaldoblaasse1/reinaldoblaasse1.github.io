@@ -41,9 +41,49 @@ function kies(l) {
   lijst = l;
   voorbereiden(DATA, l, NU);
   [...$('lijsten').children].forEach((b, i) => b.setAttribute('aria-selected', DATA.lists[i] === l));
-  $('sliders').replaceChildren(...l.leidend.map(schuif), periodeSchuif());
+  bouwSliders();
   bouwGrafieken();
   plan(true);
+}
+
+const sliders = l => [...l.leidend, ...l.extra];
+
+function bouwSliders() {
+  $('sliders').replaceChildren(...sliders(lijst).map(schuif), periodeSchuif());
+  $('extra').textContent = '+ Slider' + (lijst.extra.length ? ' (' + lijst.extra.length + ')' : '');
+}
+
+const MAX_EXTRA = 4; // meer sliders laten bijna geen rondes over en vullen op de telefoon het hele scherm
+
+/** Venster met alle meetwaarden, eigen lijst eerst: aanvinken geeft een extra slider, uitvinken haalt hem weg. */
+function toonKeuze() {
+  const woord = $('kieszoek').value.trim().toLowerCase(), vol = lijst.extra.length >= MAX_EXTRA;
+  const open = new Set([...$('kieslijst').querySelectorAll('details[open]')].map(d => d.dataset.lijst));
+  const groepjes = [lijst, ...DATA.lists.filter(l => l !== lijst)].map(l => {
+    const regels = l.params.filter(p => !isTeller(p) && p.values.some(v => v != null) && (l.name + ' ' + p.name).toLowerCase().includes(woord)).map(p => {
+      const id = l === lijst ? p.id : l.name + '|' + p.id;
+      const vast = lijst.leidend.some(k => k.id === id), gekozen = lijst.extra.some(k => k.id === id);
+      const vink = maak('input', { type: 'checkbox', checked: vast || gekozen, disabled: vast || (vol && !gekozen) });
+      vink.onchange = () => {
+        if (vink.checked) lijst.extra.push(extraSlider(DATA, lijst, id, NU));
+        else lijst.extra = lijst.extra.filter(k => k.id !== id);
+        bouwSliders();
+        toonKeuze();
+        [...$('kieslijst').querySelectorAll('input')].find(e => e.dataset.id === id)?.focus({ preventScroll: true });
+      };
+      vink.dataset.id = id;
+      return maak('label', {}, vink, p.name, maak('small', { textContent: vast ? 'standard' : p.unit }));
+    });
+    const d = maak('details', { open: !!woord || l === lijst || open.has(l.name) }, maak('summary', { textContent: l.name }), ...regels);
+    d.dataset.lijst = l.name;
+    return regels.length ? d : '';
+  });
+  const hoog = $('kieslijst').scrollTop;
+  $('kieslijst').replaceChildren(...groepjes);
+  if (!$('kieslijst').children.length) $('kieslijst').textContent = 'No readings found';
+  $('kieslijst').scrollTop = hoog;
+  const over = selectie(lijst, sliders(lijst).filter(k => k.aan)).filter((m, i) => m && lijst.dagen[i] >= van && lijst.dagen[i] <= tot).length;
+  $('kiestekst').textContent = lijst.extra.length + ' of ' + MAX_EXTRA + ' chosen · ' + over + ' rounds left' + (vol ? '. Untick one to choose another.' : '');
 }
 
 function schuif(k) {
@@ -52,7 +92,7 @@ function schuif(k) {
   const balk = maak('input', { type: 'range', min: k.lo, max: k.hi, step: stap, value: k.stand, ariaLabel: k.naam });
   const getal = maak('b'), gebied = maak('i'), spoor = maak('div', { className: 'spoor' }, gebied, balk);
   const pct = maak('select', { ariaLabel: 'Range around ' + k.naam }, ...[2, 5, 7.5, 10, 15, 20, 30].map(p => new Option('±' + komma(p) + ' %', p, false, p === k.procent)));
-  const vak = maak('div', {}, maak('div', { className: 'kop' }, maak('label', {}, vink, k.naam), getal), spoor,
+  const vak = maak('div', {}, maak('div', { className: 'kop' }, maak('label', { title: k.naam }, vink, k.naam), getal), spoor,
     maak('div', { className: 'onder' }, maak('span', { textContent: leidGetal(k.lo, k) }), pct, maak('span', { textContent: leidGetal(k.hi, k) })));
   const zet = () => {
     k.half = (k.hi - k.lo) * k.procent / 100;
@@ -209,7 +249,7 @@ const plaats = dag => (Math.max(begin, Math.min(eind, dag)) - begin) * perDag;
 const dagOp = deel => begin + Math.max(0, Math.min(1, deel)) / perDag;
 
 function bereken() {
-  const aan = lijst.leidend.filter(k => k.aan), breed = $('grafieken').clientWidth - 70;
+  const aan = sliders(lijst).filter(k => k.aan), breed = $('grafieken').clientWidth - 70;
   mee = selectie(lijst, aan);
   groep = GROEPEN.find(g => $('punt').value ? g.naam === $('punt').value : (tot - van + 1) / breedteVan(g) * 9 <= breed) || GROEPEN[6];
   groepen = groepeer(lijst, mee, van, tot, groep);
@@ -460,14 +500,17 @@ function toonData(data) {
   const zelfde = vorige && data.lists.find(l => l.name === vorige.name);
   if (zelfde) {
     voorbereiden(data, zelfde, NU);
-    for (const k of zelfde.leidend) {
-      const oud = vorige.leidend.find(o => o.id === k.id);
+    zelfde.extra = vorige.extra.map(o => extraSlider(data, zelfde, o.id, NU)).filter(Boolean);
+    for (const k of sliders(zelfde)) {
+      const oud = sliders(vorige).find(o => o.id === k.id);
       if (oud) Object.assign(k, { stand: Math.max(k.lo, Math.min(k.hi, oud.stand)), procent: oud.procent, aan: oud.aan });
     }
   }
   kies(zelfde || data.lists[0]);
 }
 
+$('extra').onclick = () => { $('kieszoek').value = ''; $('kieslijst').replaceChildren(); toonKeuze(); $('kies').showModal(); $('kieslijst').scrollTop = 0; };
+$('kieszoek').oninput = toonKeuze;
 $('punt').append(...GROEPEN.map(g => new Option(g.naam, g.naam)));
 $('punt').onchange = $('rest').onchange = () => plan(true);
 $('zoek').oninput = () => { bouwGrafieken(); plan(true); };
