@@ -101,6 +101,11 @@ dialog button{border:0;background:var(--blauw);color:#fff;border-radius:20px;hei
  canvas{height:164px}
 }
 @media(min-width:2200px){main{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#cookies{max-width:400px;border-top:5px solid var(--blauw);border-radius:8px}#cookiekop:focus{outline:0}#cookies::backdrop{background:#0e2233b8}
+#cookies p{margin:0 0 16px}#cookies div{display:flex;gap:8px}#cookies div button{flex:1;height:48px;border-radius:6px;font-weight:500}
+#voet{padding:0 14px 30px;text-align:center;font-size:13px;color:var(--grijs)}#voet button,#details{border:0;background:none;color:var(--blauw);text-decoration:underline;min-height:44px;padding:0 6px;cursor:pointer}
+#cookies #details{display:block;height:44px;background:none;color:var(--blauw);font-size:14px;margin:6px auto -12px}
+#cookieuitleg{max-width:480px;max-height:calc(100dvh - 32px);overflow:auto;font-size:14px}#cookieuitleg ul{max-height:none;margin:0}#cookieuitleg p{margin:10px 0}
 </style>
 </head>
 <body>
@@ -122,10 +127,21 @@ dialog button{border:0;background:var(--blauw);color:#fff;border-radius:20px;hei
 <main id="grafieken"></main>
 <dialog id="weg"><h2></h2><p>Far from normal and rare. Not used for the slider range.</p><ul></ul><form method="dialog"><button>OK</button></form></dialog>
 <dialog id="kies"><h2>Operating conditions</h2><p id="kiestekst" role="status"></p><input id="kieszoek" type="search" placeholder="Find a reading" aria-label="Find a reading to use as condition"><div id="kieslijst"></div><form method="dialog"><button>Done</button></form></dialog>
+<footer id="voet" hidden>Visits are counted anonymously. <button id="uitlegknop">Cookie details</button><button id="wijzig">Change my choice</button></footer>
+<dialog id="cookies" aria-labelledby="cookiekop"><h2 id="cookiekop" tabindex="-1" autofocus>We value your privacy</h2>
+<p>We use cookies and similar technologies to recognise visitors and understand how they use this page. You can change your choice at any time.</p>
+<div><button id="accept">Accept</button><button id="decline">Decline</button></div><button id="details">Details</button></dialog>
+<dialog id="cookieuitleg"><h2>Cookie details</h2>
+<p><b>What we record</b><br>The phone or computer used (when opened from the app: the name of the phone), the date and time, the length of your visit, and the trends, settings and search words you use.</p>
+<p><b>How we recognise you</b><br>A code is kept in your browser's local storage, which works like a cookie.</p>
+<p><b>Who can see it</b><br>Only the administrator, in the app.</p>
+<p><b>How long</b><br>90 days, on the Google server of the ship.</p>
+<p><b>If you decline</b><br>The page works the same. Your visit is only included in anonymous totals.</p>
+<p><b>Change your choice</b><br>Use the link at the bottom of the page.</p><form method="dialog"><button>Close</button></form></dialog>
 <script>
 // Ophogen bij elke wijziging aan de pagina of de scripts: dan zien bezoekers de nieuwe versie direct (zie nieuwePagina in laden.js).
-const VERSIE = 13;
-for (const naam of ['rekenen.js', 'pagina.js', 'laden.js']) document.body.append(Object.assign(document.createElement('script'), { src: naam + '?v=' + VERSIE, async: false }));
+const VERSIE = 14;
+for (const naam of ['rekenen.js', 'pagina.js', 'bezoek.js', 'laden.js']) document.body.append(Object.assign(document.createElement('script'), { src: naam + '?v=' + VERSIE, async: false }));
 </script>
 </body>
 </html>

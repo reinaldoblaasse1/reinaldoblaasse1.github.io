@@ -1,8 +1,9 @@
 // Haalt de metingen op. Elk schip heeft een eigen link, die eindigt op #scheepsnaam (staat bij de koppellink in de Sheet van het schip).
 // De knop Web in de app opent #id=<nummer van de web-app van het schip>: dan is opzoeken op naam niet nodig.
+// Sinds app 3.37 staat er &k=<kijkcode van de telefoon> achter, voor het bezoekersoverzicht (zie bezoek.js).
 // Volgorde: wat deze browser de vorige keer kreeg (direct), het klaargezette bestand van de server, en zo nodig een nieuwe versie.
 const CENTRAAL = 'https://script.google.com/macros/s/AKfycbxZVnOkwt6FPXhVOmQIDxtZ1o6ocQYuqpngQEzU0QzSq05hiM1pcJBOLfTXwIopGz1qMg/exec';
-const id = (/^#id=([\w-]+)$/.exec(location.hash) || [])[1];
+const [, id, kijkcode] = /^#id=([\w-]+)(?:&k=([0-9a-f]{32}))?$/.exec(location.hash) || [];
 const schip = id || location.hash.slice(1).toLowerCase();
 const wacht = s => new Promise(klaar => setTimeout(klaar, s * 1000));
 
@@ -49,12 +50,15 @@ async function laad() {
     r = await vraag(url = await adres(), { action: 'trends' }); // adres van de vorige keer werkt niet meer
   }
   ontvang(r.data);
+  const bezoek = r.bezoek; // een oudere server bewaart geen bezoeken: dan ook geen cookiemelding
+  if (bezoek && DATA) startBezoek(url);
   // De eerste keer leest de server alle weekbestanden; dat kan een paar keer 4,5 minuut duren (tijdslimiet van Google).
   for (let poging = 0; r.oud && poging < 20; poging++) {
     if (!DATA) meld('The server is preparing the readings. The first time this can take several minutes. Keep this page open.');
     try {
       r = await vraag(url, { action: 'trends', refresh: '1' });
       ontvang(r.data);
+      if (bezoek && DATA) startBezoek(url);
     } catch (e) {
       if (DATA || !/Not finished|fetch|JSON/i.test(e.message)) throw e;
     }
@@ -70,8 +74,9 @@ async function nieuwePagina() {
   if (!nieuw || +nieuw[1] <= VERSIE || sessionStorage.getItem('versie') === nieuw[1]) return;
   sessionStorage.setItem('versie', nieuw[1]); // hooguit één keer per versie opnieuw laden
   location.reload();
+  return new Promise(() => { /* deze pagina is al aan het herladen: niets meer beginnen */ });
 }
 
-nieuwePagina().catch(() => { /* geen internet: de bewaarde pagina blijft staan */ });
+const versieKlaar = nieuwePagina().catch(() => { /* geen internet: de bewaarde pagina blijft staan */ });
 addEventListener('hashchange', () => location.reload());
 laad().catch(e => meld(DATA ? 'Not updated: no connection with the server. You see the readings of the last visit.' : 'Could not load the readings: ' + e.message + '. Check the internet connection and reload the page.'));
